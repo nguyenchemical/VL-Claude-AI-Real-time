@@ -293,6 +293,195 @@ body.light .set-row{background:rgba(0,0,0,.04);}
 </style>
 </head>
 <body>
+<script id="vl-admin-gate">
+/* ===== ADMIN GATE (mật khẩu + quản trị thiết bị) — khối bổ sung độc lập, KHÔNG đụng logic AI/Model ===== */
+(function(){
+"use strict";
+var BASE="https://claude.phhnguy3n.workers.dev/";
+var _of=window.fetch.bind(window);
+var H=document.documentElement;
+var AUTH={on:false,token:null,exp:0,gate:null,open:null};
+window.__VL_AUTH=AUTH;
+function $(t,a,c){var e=document.createElement(t);if(a)for(var k in a){if(k==="class")e.className=a[k];else if(k==="text")e.textContent=a[k];else e.setAttribute(k,a[k])}(c||[]).forEach(function(x){e.appendChild(typeof x==="string"?document.createTextNode(x):x)});return e}
+function hex(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return("0"+x.toString(16)).slice(-2)}).join("")}
+function kdf(pw){var enc=new TextEncoder();return crypto.subtle.importKey("raw",enc.encode(pw),"PBKDF2",false,["deriveBits"]).then(function(k){return crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:enc.encode("VL-Claude-AI|admin|v1"),iterations:150000},k,256)}).then(hex)}
+function devId(){var i=localStorage.getItem("vl_dev_id");if(!i||!/^[A-Za-z0-9-]{16,64}$/.test(i)){i=(crypto.randomUUID?crypto.randomUUID():hex(crypto.getRandomValues(new Uint8Array(16))));localStorage.setItem("vl_dev_id",i)}return i}
+function guessName(){var u=navigator.userAgent,os=/iPhone/.test(u)?"iPhone":/iPad/.test(u)?"iPad":/Android/.test(u)?"Android":/Windows/.test(u)?"Windows":/Mac OS X/.test(u)?"Mac":/Linux/.test(u)?"Linux":"Thiết bị",br=/Edg\//.test(u)?"Edge":/OPR\//.test(u)?"Opera":/Chrome\//.test(u)?"Chrome":/Safari\//.test(u)?"Safari":/Firefox\//.test(u)?"Firefox":"Trình duyệt";return os+" · "+br}
+function devName(){return localStorage.getItem("vl_dev_name")||guessName()}
+function loadTok(){try{var s=JSON.parse(localStorage.getItem("vl_tok")||sessionStorage.getItem("vl_tok")||"null");if(s&&s.t&&s.exp>Date.now())return s}catch(e){}return null}
+function saveTok(t,exp,remember){clearTok();try{(remember?localStorage:sessionStorage).setItem("vl_tok",JSON.stringify({t:t,exp:exp,r:!!remember}))}catch(e){}AUTH.token=t;AUTH.exp=exp}
+function clearTok(){try{localStorage.removeItem("vl_tok");sessionStorage.removeItem("vl_tok")}catch(e){}AUTH.token=null;AUTH.exp=0}
+function api(a,body,tok){var h={"Content-Type":"application/json"};if(tok||AUTH.token)h["X-Session"]=tok||AUTH.token;return _of(BASE+"?action="+a+"&t="+Date.now(),{method:body?"POST":"GET",headers:h,body:body?JSON.stringify(body):undefined,cache:"no-store"}).then(function(r){return r.json().catch(function(){return{ok:false,error:"Phản hồi không hợp lệ"}}).then(function(j){j._s=r.status;return j})})}
+
+/* --- CSS --- */
+var css=document.createElement("style");css.textContent=
+"html.vla-pending body>*:not(#vla-root){visibility:hidden!important}"+
+"#vla-root{position:fixed;inset:0;z-index:2147483000;display:none;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 0,#1b2a4a,#0b1220 70%);font-family:Poppins,system-ui,sans-serif;color:#e5e7eb;overflow:auto;padding:16px;box-sizing:border-box}"+
+"#vla-root.on{display:flex}"+
+".vla-card{width:100%;max-width:360px;background:rgba(15,23,42,.92);border:1px solid rgba(251,191,36,.35);border-radius:18px;padding:22px 18px;box-shadow:0 10px 40px rgba(0,0,0,.5)}"+
+".vla-card h2{margin:0 0 4px;font-size:1.05rem;color:#fbbf24;text-align:center}.vla-card p{margin:0 0 14px;font-size:.72rem;opacity:.75;text-align:center;line-height:1.4}"+
+".vla-card input[type=password],.vla-card input[type=text]{width:100%;box-sizing:border-box;margin:5px 0;padding:11px 12px;border-radius:12px;border:1.5px solid rgba(251,191,36,.4);background:#0b1220;color:#f1f5f9;font-size:16px}"+
+".vla-card label.vla-ck{display:flex;gap:8px;align-items:center;font-size:.74rem;margin:8px 2px;opacity:.9}"+
+".vla-btn{width:100%;padding:12px;border:0;border-radius:12px;font-weight:700;font-size:.9rem;color:#111;background:linear-gradient(90deg,#fbbf24,#f59e0b);cursor:pointer;margin-top:6px}"+
+".vla-btn.sec{background:rgba(148,163,184,.18);color:#e5e7eb;font-weight:600}.vla-btn.red{background:linear-gradient(90deg,#f87171,#ef4444);color:#fff}.vla-btn:disabled{opacity:.5}"+
+".vla-err{min-height:1.1em;font-size:.74rem;color:#f87171;text-align:center;margin-top:6px}.vla-ok{color:#34d399}"+
+"#vla-panel{position:fixed;inset:0;z-index:2147482000;background:#0b1220;color:#e5e7eb;display:none;flex-direction:column;font-family:Poppins,system-ui,sans-serif}#vla-panel.on{display:flex}"+
+".vla-top{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid rgba(148,163,184,.2)}.vla-top b{flex:1;color:#fbbf24;font-size:.95rem}.vla-x{background:none;border:0;color:#e5e7eb;font-size:1.4rem;cursor:pointer}"+
+".vla-tabs{display:flex;gap:6px;padding:8px 12px}.vla-tabs button{flex:1;padding:8px;border-radius:10px;border:1px solid rgba(148,163,184,.25);background:transparent;color:#cbd5e1;font-weight:600;font-size:.78rem}.vla-tabs button.on{background:#fbbf24;color:#111;border-color:#fbbf24}"+
+".vla-body{flex:1;overflow:auto;padding:4px 12px 20px}.vla-dev{border:1px solid rgba(148,163,184,.22);border-radius:14px;padding:10px 12px;margin:8px 0;background:rgba(30,41,59,.55);font-size:.74rem;line-height:1.5}"+
+".vla-dev.bl{border-color:#ef4444;background:rgba(127,29,29,.25)}.vla-dev h4{margin:0 0 3px;font-size:.84rem;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.vla-badge{font-size:.62rem;padding:2px 7px;border-radius:99px;background:#334155}.vla-badge.g{background:#065f46}.vla-badge.r{background:#991b1b}.vla-badge.y{background:#92400e}"+
+".vla-dev .m{opacity:.8;word-break:break-all}.vla-row{display:flex;gap:8px;margin-top:8px}.vla-row .vla-btn{margin:0;padding:8px;font-size:.76rem}"+
+".vla-lg{font-size:.72rem;border-bottom:1px solid rgba(148,163,184,.15);padding:7px 2px;line-height:1.45}.vla-lg b{color:#fbbf24}"+
+".vla-sec{border:1px solid rgba(148,163,184,.22);border-radius:14px;padding:12px;margin:10px 0}.vla-sec h4{margin:0 0 8px;font-size:.84rem;color:#fbbf24}.vla-sec input{width:100%;box-sizing:border-box;margin:4px 0;padding:10px;border-radius:10px;border:1.5px solid rgba(148,163,184,.35);background:#0b1220;color:#f1f5f9;font-size:16px}";
+document.head.appendChild(css);H.classList.add("vla-pending");
+
+var root=$("div",{id:"vla-root"});
+function mount(){if(!root.parentNode)document.body.appendChild(root)}
+function show(card){mount();root.innerHTML="";root.appendChild(card);root.classList.add("on");H.classList.remove("vla-pending")}
+function hide(){root.classList.remove("on");H.classList.remove("vla-pending")}
+function ready(){mount()}
+if(document.body)ready();else document.addEventListener("DOMContentLoaded",ready);
+
+/* --- fetch tới Worker: tự gắn phiên, giữ request cho tới khi đăng nhập xong --- */
+var gateRes,gateP=new Promise(function(r){gateRes=r});
+window.fetch=function(input,init){
+  var url=typeof input==="string"?input:(input&&input.url)||"";
+  if(url.indexOf(BASE)!==0||/[?&]action=auth-(status|setup|login)\b/.test(url))return _of(input,init);
+  return gateP.then(function(){
+    if(AUTH.on&&AUTH.token){init=init||{};var hd=new Headers(init.headers||(typeof input!=="string"&&input.headers)||{});hd.set("X-Session",AUTH.token);init.headers=hd}
+    return _of(input,init)
+  }).then(function(r){if(AUTH.on&&(r.status===401||r.status===403)){r.clone().json().then(function(j){if(j&&j.code==="auth"){clearTok();AUTH.gate()}else if(j&&j.code==="blocked"){clearTok();show(loginCard("Thiết bị này đã bị chặn"))}}).catch(function(){})}return r});
+};
+
+/* --- màn hình đăng nhập / thiết lập --- */
+function msg(el,t,ok){el.textContent=t||"";el.className="vla-err"+(ok?" vla-ok":"")}
+function loginCard(note){
+  var err=$("div",{class:"vla-err"}),pw=$("input",{type:"password",name:"password",autocomplete:"current-password",placeholder:"Mật khẩu",autofocus:"autofocus"}),
+  user=$("input",{type:"text",name:"username",autocomplete:"username",value:"admin",style:"display:none"}),
+  nm=$("input",{type:"text",placeholder:"Tên thiết bị",value:devName(),maxlength:"40",autocomplete:"off"}),
+  rm=$("input",{type:"checkbox",id:"vla-rm"}),btn=$("button",{type:"submit",class:"vla-btn",text:"Mở app"});
+  rm.checked=true;
+  var f=$("form",{},[user,pw,nm,$("label",{class:"vla-ck"},[rm,"Ghi nhớ thiết bị này (30 ngày)"]),btn,err]);
+  f.addEventListener("submit",function(e){e.preventDefault();if(!pw.value)return;btn.disabled=true;msg(err,"Đang kiểm tra…",true);
+    localStorage.setItem("vl_dev_name",nm.value.trim()||guessName());
+    kdf(pw.value).then(function(k){return api("auth-login",{pw:k,deviceId:devId(),deviceName:nm.value.trim()||guessName(),remember:rm.checked})}).then(function(j){
+      if(j.ok){saveTok(j.token,j.exp,rm.checked);location.reload()}
+      else{btn.disabled=false;msg(err,j.error||("Lỗi "+j._s))}
+    }).catch(function(){btn.disabled=false;msg(err,"Không kết nối được máy chủ")});});
+  return $("div",{class:"vla-card"},[$("h2",{text:"🔐 Vietlott Claude AI"}),$("p",{text:note||"Nhập mật khẩu để mở app"}),f]);
+}
+function setupCard(){
+  var err=$("div",{class:"vla-err"}),key=$("input",{type:"password",placeholder:"Khóa thiết lập (ADMIN_SETUP_KEY)",autocomplete:"off"}),
+  p1=$("input",{type:"password",placeholder:"Mật khẩu mới (≥ 8 ký tự)",autocomplete:"new-password"}),p2=$("input",{type:"password",placeholder:"Nhập lại mật khẩu",autocomplete:"new-password"}),
+  btn=$("button",{type:"submit",class:"vla-btn",text:"Đặt mật khẩu admin"});
+  var f=$("form",{},[key,p1,p2,btn,err]);
+  f.addEventListener("submit",function(e){e.preventDefault();
+    if(p1.value.length<8)return msg(err,"Mật khẩu tối thiểu 8 ký tự");if(p1.value!==p2.value)return msg(err,"Hai mật khẩu không khớp");
+    btn.disabled=true;msg(err,"Đang thiết lập…",true);
+    kdf(p1.value).then(function(k){return api("auth-setup",{setupKey:key.value,pw:k})}).then(function(j){
+      if(j.ok){msg(err,"Xong! Đang tải lại…",true);setTimeout(function(){location.reload()},600)}else{btn.disabled=false;msg(err,j.error||("Lỗi "+j._s))}
+    }).catch(function(){btn.disabled=false;msg(err,"Không kết nối được máy chủ")});});
+  return $("div",{class:"vla-card"},[$("h2",{text:"🔐 Thiết lập mật khẩu admin"}),$("p",{text:"Lần đầu: nhập khóa ADMIN_SETUP_KEY đã tạo trên Cloudflare Worker và đặt mật khẩu mở app."}),f]);
+}
+function retryCard(){var b=$("button",{class:"vla-btn",text:"Thử lại"});b.onclick=function(){location.reload()};return $("div",{class:"vla-card"},[$("h2",{text:"Không kết nối được máy chủ"}),$("p",{text:"Kiểm tra mạng rồi thử lại."}),b])}
+AUTH.gate=function(){show(loginCard("Phiên đã hết hạn hoặc bị thu hồi. Đăng nhập lại."))};
+
+/* --- khởi động --- */
+(function boot(){
+  var ctl=("AbortController"in window)?new AbortController():null;var to=setTimeout(function(){if(ctl)ctl.abort()},9000);
+  _of(BASE+"?action=auth-status&t="+Date.now(),{cache:"no-store",signal:ctl?ctl.signal:undefined}).then(function(r){return r.json()}).then(function(st){
+    clearTimeout(to);
+    if(!st.configured){
+      if(st.setupAvailable){show(setupCard());return}
+      hide();gateRes();return; // chưa bật khóa → app chạy như cũ
+    }
+    AUTH.on=true;var t=loadTok();
+    if(!t){show(loginCard());return}
+    AUTH.token=t.t;AUTH.exp=t.exp;
+    return api("auth-me",null,t.t).then(function(j){
+      if(j.ok){hide();gateRes();initAdmin()}
+      else if(j._s===401||j._s===403){clearTok();show(loginCard(j._s===403?"Thiết bị này đã bị chặn":"Phiên đã hết hạn. Đăng nhập lại."))}
+      else{hide();gateRes();initAdmin()}
+    });
+  }).catch(function(){
+    clearTimeout(to);var t=loadTok();
+    if(t&&t.r){AUTH.on=true;AUTH.token=t.t;AUTH.exp=t.exp;hide();gateRes();initAdmin()} // mở offline với thiết bị đã ghi nhớ
+    else show(retryCard());
+  });
+})();
+
+/* --- bảng Admin (ẩn): chạm 7 lần vào logo, hoặc thêm #admin vào địa chỉ --- */
+var panel=null,tabBody=null,tabs=null,curTab="dev";
+function fmt(ts){return ts?new Date(ts).toLocaleString("vi-VN"):"—"}
+function ago(ts){if(!ts)return"—";var s=Math.max(0,(Date.now()-ts)/1000);if(s<90)return"vừa xong";if(s<3600)return Math.round(s/60)+" phút trước";if(s<86400)return Math.round(s/3600)+" giờ trước";return Math.round(s/86400)+" ngày trước"}
+function geo(d){return[d.city,d.country].filter(Boolean).join(", ")||"—"}
+function openPanel(){
+  if(!AUTH.on||!AUTH.token)return;
+  if(!panel){
+    var x=$("button",{class:"vla-x",text:"✕","aria-label":"Đóng"});x.onclick=function(){panel.classList.remove("on");if(location.hash==="#admin")history.replaceState(null,"",location.pathname+location.search)};
+    tabs=$("div",{class:"vla-tabs"});[["dev","Thiết bị"],["log","Nhật ký"],["sec","Bảo mật"]].forEach(function(t){var b=$("button",{text:t[1]});b.onclick=function(){curTab=t[0];render()};b.dataset.t=t[0];tabs.appendChild(b)});
+    tabBody=$("div",{class:"vla-body"});panel=$("div",{id:"vla-panel"},[$("div",{class:"vla-top"},[$("b",{text:"🛡️ Admin"}),x]),tabs,tabBody]);document.body.appendChild(panel);
+  }
+  panel.classList.add("on");render();
+}
+function render(){
+  Array.prototype.forEach.call(tabs.children,function(b){b.classList.toggle("on",b.dataset.t===curTab)});
+  tabBody.innerHTML="";tabBody.appendChild($("div",{class:"vla-lg",text:"Đang tải…"}));
+  if(curTab==="dev")return viewDevices();if(curTab==="log")return viewLog();viewSec();
+}
+function viewDevices(){
+  api("admin-devices").then(function(j){
+    tabBody.innerHTML="";if(!j.ok)return tabBody.appendChild($("div",{class:"vla-err",text:j.error||"Lỗi"}));
+    tabBody.appendChild($("div",{class:"vla-lg",text:j.devices.length+" thiết bị · chạm “Chặn” để cấm thiết bị truy cập (hiệu lực trong vài chục giây)"}));
+    j.devices.forEach(function(d){
+      var online=Date.now()-d.lastSeen<20*60000;
+      var h=$("h4",{},[d.name||"Thiết bị"]);
+      if(d.current)h.appendChild($("span",{class:"vla-badge y",text:"Thiết bị này"}));
+      h.appendChild($("span",{class:"vla-badge "+(d.blocked?"r":online?"g":""),text:d.blocked?"ĐÃ CHẶN":online?"Đang hoạt động":"Ngoại tuyến"}));
+      var card=$("div",{class:"vla-dev"+(d.blocked?" bl":"")},[h,
+        $("div",{class:"m",text:"IP: "+d.ip+" · "+geo(d)+(d.org?" · "+d.org:"")}),
+        $("div",{class:"m",text:"Truy cập gần nhất: "+fmt(d.lastSeen)+" ("+ago(d.lastSeen)+")"}),
+        $("div",{class:"m",text:"Lần đầu: "+fmt(d.firstSeen)+" · "+d.logins+" lần đăng nhập"}),
+        $("div",{class:"m",text:"IP từng dùng: "+(d.ips||[]).map(function(i){return i.ip}).join(", ")}),
+        $("div",{class:"m",text:d.ua||""})]);
+      if(!d.current){var b=$("button",{class:"vla-btn "+(d.blocked?"sec":"red"),text:d.blocked?"Bỏ chặn":"Chặn thiết bị này"});
+        b.onclick=function(){if(!d.blocked&&!confirm("Chặn thiết bị “"+d.name+"”?"))return;b.disabled=true;api("admin-block",{deviceId:d.id,blocked:!d.blocked}).then(function(r){if(!r.ok)alert(r.error||"Lỗi");render()})};
+        card.appendChild($("div",{class:"vla-row"},[b]))}
+      tabBody.appendChild(card)});
+  });
+}
+var LT={login:"Đăng nhập",fail:"Sai mật khẩu","blocked-attempt":"Thiết bị bị chặn cố đăng nhập",logout:"Đăng xuất","logout-all":"Đăng xuất tất cả","logout-others":"Đăng xuất thiết bị khác","pw-change":"Đổi mật khẩu",block:"Chặn thiết bị",unblock:"Bỏ chặn",setup:"Thiết lập mật khẩu","setup-fail":"Sai khóa thiết lập"};
+function viewLog(){
+  api("admin-log").then(function(j){
+    tabBody.innerHTML="";if(!j.ok)return tabBody.appendChild($("div",{class:"vla-err",text:j.error||"Lỗi"}));
+    if(!j.log.length)tabBody.appendChild($("div",{class:"vla-lg",text:"Chưa có sự kiện"}));
+    j.log.forEach(function(e){var bad=/fail|blocked/.test(e.type);
+      tabBody.appendChild($("div",{class:"vla-lg"},[$("b",{text:(bad?"⚠️ ":"")+(LT[e.type]||e.type)}),"  "+fmt(e.t),$("br"),(e.name||"")+(e.by?" (bởi "+e.by+")":"")+" · IP "+(e.ip||"?")+" · "+[e.city,e.country].filter(Boolean).join(", ")]))});
+  });
+}
+function secInput(ph){return $("input",{type:"password",placeholder:ph,autocomplete:"off"})}
+function viewSec(){
+  tabBody.innerHTML="";
+  var o=secInput("Mật khẩu hiện tại"),n1=secInput("Mật khẩu mới (≥ 8 ký tự)"),n2=secInput("Nhập lại mật khẩu mới"),err=$("div",{class:"vla-err"}),b=$("button",{class:"vla-btn",text:"Đổi mật khẩu"});
+  b.onclick=function(){if(n1.value.length<8)return msg(err,"Mật khẩu mới tối thiểu 8 ký tự");if(n1.value!==n2.value)return msg(err,"Hai mật khẩu không khớp");b.disabled=true;msg(err,"Đang đổi…",true);
+    Promise.all([kdf(o.value),kdf(n1.value)]).then(function(k){return api("auth-change",{oldPw:k[0],newPw:k[1]})}).then(function(j){b.disabled=false;
+      if(j.ok){saveTok(j.token,j.exp,!!(localStorage.getItem("vl_tok")));msg(err,"Đã đổi. Các thiết bị khác đã bị đăng xuất.",true);o.value=n1.value=n2.value=""}else msg(err,j.error||"Lỗi")})};
+  tabBody.appendChild($("div",{class:"vla-sec"},[$("h4",{text:"Đổi mật khẩu"}),o,n1,n2,b,err]));
+  var e2=$("div",{class:"vla-err"}),b1=$("button",{class:"vla-btn sec",text:"Đăng xuất các thiết bị khác"}),b2=$("button",{class:"vla-btn sec",text:"Đăng xuất thiết bị này"}),b3=$("button",{class:"vla-btn red",text:"Đăng xuất TẤT CẢ thiết bị"});
+  b1.onclick=function(){if(!confirm("Đăng xuất mọi thiết bị khác?"))return;api("auth-logout-others",{}).then(function(j){if(j.ok){saveTok(j.token,j.exp,!!(localStorage.getItem("vl_tok")));msg(e2,"Đã đăng xuất các thiết bị khác.",true)}else msg(e2,j.error||"Lỗi")})};
+  b2.onclick=function(){api("auth-logout",{}).then(function(){clearTok();location.reload()})};
+  b3.onclick=function(){if(!confirm("Đăng xuất TẤT CẢ thiết bị (kể cả thiết bị này)?"))return;api("auth-logout-all",{}).then(function(){clearTok();location.reload()})};
+  tabBody.appendChild($("div",{class:"vla-sec"},[$("h4",{text:"Phiên đăng nhập"}),b1,b2,b3,e2,$("div",{class:"vla-lg",text:"Phiên hiện tại hết hạn: "+fmt(AUTH.exp)})]));
+}
+function initAdmin(){
+  var n=0,t0=0;
+  document.addEventListener("click",function(e){var el=e.target&&e.target.closest&&e.target.closest(".logo");if(!el)return;var now=Date.now();if(now-t0>4000)n=0;t0=now;if(++n>=7){n=0;openPanel()}},true);
+  if(location.hash==="#admin")setTimeout(openPanel,300);
+  window.addEventListener("hashchange",function(){if(location.hash==="#admin")openPanel()});
+}
+})();
+
+</script>
 
 <header class="hdr">
   <div class="logo-row">

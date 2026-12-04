@@ -330,7 +330,7 @@ var css=document.createElement("style");css.textContent=
 ".vla-tabs{display:flex;gap:6px;padding:8px 12px}.vla-tabs button{flex:1;padding:8px;border-radius:10px;border:1px solid rgba(148,163,184,.25);background:transparent;color:#cbd5e1;font-weight:600;font-size:.78rem}.vla-tabs button.on{background:#fbbf24;color:#111;border-color:#fbbf24}"+
 ".vla-body{flex:1;overflow:auto;padding:4px 12px 20px}.vla-dev{border:1px solid rgba(148,163,184,.22);border-radius:14px;padding:10px 12px;margin:8px 0;background:rgba(30,41,59,.55);font-size:.74rem;line-height:1.5}"+
 ".vla-dev.bl{border-color:#ef4444;background:rgba(127,29,29,.25)}.vla-dev h4{margin:0 0 3px;font-size:.84rem;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.vla-badge{font-size:.62rem;padding:2px 7px;border-radius:99px;background:#334155}.vla-badge.g{background:#065f46}.vla-badge.r{background:#991b1b}.vla-badge.y{background:#92400e}"+
-".vla-dev .m{opacity:.8;word-break:break-all}.vla-row{display:flex;gap:8px;margin-top:8px}.vla-row .vla-btn{margin:0;padding:8px;font-size:.76rem}"+
+".vla-dev .m{opacity:.8;word-break:break-all}.vla-row{display:flex;gap:8px;margin-top:8px}.vla-row{flex-wrap:wrap}.vla-row .vla-btn{margin:0;padding:8px;font-size:.76rem;flex:1 1 40%}.vla-warn{border:1px solid #f59e0b;background:rgba(146,64,14,.3);border-radius:12px;padding:9px 11px;margin:8px 0;font-size:.76rem;line-height:1.45}"+
 ".vla-lg{font-size:.72rem;border-bottom:1px solid rgba(148,163,184,.15);padding:7px 2px;line-height:1.45}.vla-lg b{color:#fbbf24}"+
 ".vla-sec{border:1px solid rgba(148,163,184,.22);border-radius:14px;padding:12px;margin:10px 0}.vla-sec h4{margin:0 0 8px;font-size:.84rem;color:#fbbf24}.vla-sec input{width:100%;box-sizing:border-box;margin:4px 0;padding:10px;border-radius:10px;border:1.5px solid rgba(148,163,184,.35);background:#0b1220;color:#f1f5f9;font-size:16px}";
 document.head.appendChild(css);H.classList.add("vla-pending");
@@ -350,7 +350,7 @@ window.fetch=function(input,init){
   return gateP.then(function(){
     if(AUTH.on&&AUTH.token){init=init||{};var hd=new Headers(init.headers||(typeof input!=="string"&&input.headers)||{});hd.set("X-Session",AUTH.token);init.headers=hd}
     return _of(input,init)
-  }).then(function(r){if(AUTH.on&&(r.status===401||r.status===403)){r.clone().json().then(function(j){if(j&&j.code==="auth"){clearTok();AUTH.gate()}else if(j&&j.code==="blocked"){clearTok();show(loginCard("Thiết bị này đã bị chặn"))}}).catch(function(){})}return r});
+  }).then(function(r){if(AUTH.on&&(r.status===401||r.status===403)){r.clone().json().then(function(j){if(j&&j.code==="auth"){clearTok();AUTH.gate()}else if(j&&j.code==="blocked"){clearTok();show(loginCard("Thiết bị này đã bị chặn"))}else if(j&&j.code==="pending"){show(pendingCard(j.device))}}).catch(function(){})}return r});
 };
 
 /* --- màn hình đăng nhập / thiết lập --- */
@@ -366,6 +366,7 @@ function loginCard(note){
     localStorage.setItem("vl_dev_name",nm.value.trim()||guessName());
     kdf(pw.value).then(function(k){return api("auth-login",{pw:k,deviceId:devId(),deviceName:nm.value.trim()||guessName(),remember:rm.checked})}).then(function(j){
       if(j.ok){saveTok(j.token,j.exp,rm.checked);location.reload()}
+      else if(j.code==="pending"){show(pendingCard(j.device))}
       else{btn.disabled=false;msg(err,j.error||("Lỗi "+j._s))}
     }).catch(function(){btn.disabled=false;msg(err,"Không kết nối được máy chủ")});});
   return $("div",{class:"vla-card"},[$("h2",{text:"🔐 Vietlott Claude AI"}),$("p",{text:note||"Nhập mật khẩu để mở app"}),f]);
@@ -383,6 +384,7 @@ function setupCard(){
     }).catch(function(){btn.disabled=false;msg(err,"Không kết nối được máy chủ")});});
   return $("div",{class:"vla-card"},[$("h2",{text:"🔐 Thiết lập mật khẩu admin"}),$("p",{text:"Lần đầu: nhập khóa ADMIN_SETUP_KEY đã tạo trên Cloudflare Worker và đặt mật khẩu mở app."}),f]);
 }
+function pendingCard(short){var b=$("button",{class:"vla-btn",text:"Kiểm tra lại"});b.onclick=function(){location.reload()};return $("div",{class:"vla-card"},[$("h2",{text:"⏳ Thiết bị chưa được cấp quyền"}),$("p",{text:"Mật khẩu đúng, nhưng thiết bị này chưa nằm trong danh sách được phép dùng app. Hãy gửi mã thiết bị bên dưới cho Admin để được duyệt."}),$("div",{class:"vla-err vla-ok",style:"font-size:1.1rem;letter-spacing:2px;margin:8px 0",text:short||""}),b])}
 function retryCard(){var b=$("button",{class:"vla-btn",text:"Thử lại"});b.onclick=function(){location.reload()};return $("div",{class:"vla-card"},[$("h2",{text:"Không kết nối được máy chủ"}),$("p",{text:"Kiểm tra mạng rồi thử lại."}),b])}
 AUTH.gate=function(){show(loginCard("Phiên đã hết hạn hoặc bị thu hồi. Đăng nhập lại."))};
 
@@ -400,6 +402,7 @@ AUTH.gate=function(){show(loginCard("Phiên đã hết hạn hoặc bị thu h�
     AUTH.token=t.t;AUTH.exp=t.exp;
     return api("auth-me",null,t.t).then(function(j){
       if(j.ok){hide();gateRes();initAdmin()}
+      else if(j._s===403&&j.code==="pending"){show(pendingCard(j.device))}
       else if(j._s===401||j._s===403){clearTok();show(loginCard(j._s===403?"Thiết bị này đã bị chặn":"Phiên đã hết hạn. Đăng nhập lại."))}
       else{hide();gateRes();initAdmin()}
     });
@@ -450,33 +453,55 @@ function render(){
   tabBody.innerHTML="";tabBody.appendChild($("div",{class:"vla-lg",text:"Đang tải…"}));
   if(curTab==="dev")return viewDevices();if(curTab==="log")return viewLog();viewSec();
 }
+function act(a,body,ask,done){if(ask&&!confirm(ask))return;api(a,body).then(function(r){if(needAdmin(r))return;if(!r.ok)alert(r.error||"Lỗi");(done||render)(r)})}
 function viewDevices(){
   api("admin-devices").then(function(j){
     if(needAdmin(j))return;tabBody.innerHTML="";if(!j.ok)return tabBody.appendChild($("div",{class:"vla-err",text:j.error||"Lỗi"}));
-    tabBody.appendChild($("div",{class:"vla-lg",text:j.devices.length+" thiết bị · chạm “Chặn” để cấm thiết bị truy cập (hiệu lực trong vài chục giây)"}));
-    j.devices.forEach(function(d){
-      var online=Date.now()-d.lastSeen<20*60000;
-      var h=$("h4",{},[d.name||"Thiết bị"]);
+    var wl=!!(j.policy&&j.policy.whitelist),D=j.devices,pend=D.filter(function(d){return!d.approved&&!d.blocked}),fresh=D.filter(function(d){return!d.reviewed&&!d.current});
+    if(fresh.length||(wl&&pend.length))tabBody.appendChild($("div",{class:"vla-warn",text:"⚠️ "+(fresh.length?fresh.length+" thiết bị MỚI/lạ chưa xem. ":"")+(wl&&pend.length?pend.length+" thiết bị đang chờ duyệt (bị từ chối cho tới khi bạn duyệt).":"")}));
+    var tg=$("button",{class:"vla-btn "+(wl?"sec":""),text:wl?"Tắt chế độ danh sách":"Bật: chỉ thiết bị được duyệt mới dùng app"});
+    tg.onclick=function(){act("admin-policy",{whitelist:!wl},wl?"Tắt chế độ danh sách? Mọi thiết bị biết mật khẩu sẽ dùng được app.":"Bật chế độ danh sách? Chỉ thiết bị này được giữ quyền; các thiết bị khác phải được bạn duyệt lại.")};
+    var nt=j.notify||{},ntx=nt.telegram?"Cảnh báo đẩy qua Telegram ✓ ("+(nt.telegramCount||1)+" nơi nhận)":"Chưa cấu hình cảnh báo đẩy Telegram (Secret TELEGRAM_BOT_TOKEN và TELEGRAM_CHAT_ID) — cảnh báo chỉ hiện ở bảng này và Nhật ký.";
+    var kids=[$("h4",{text:"Danh sách thiết bị được phép dùng app"}),$("div",{class:"vla-lg",text:wl?"ĐANG BẬT — thiết bị ngoài danh sách bị từ chối dù biết mật khẩu.":"ĐANG TẮT — thiết bị biết mật khẩu đều dùng được; thiết bị mới vẫn được ghi nhận và cảnh báo."}),tg];
+    if(pend.length){var all=$("button",{class:"vla-btn sec",text:"Duyệt tất cả thiết bị chưa duyệt ("+pend.length+")"});all.onclick=function(){act("admin-approve",{all:true},"Duyệt tất cả "+pend.length+" thiết bị?")};kids.push(all)}
+    kids.push($("div",{class:"vla-lg",text:ntx}));
+    var ts=$("button",{class:"vla-btn sec",text:"🔔 Gửi thử cảnh báo"});
+    ts.onclick=function(){ts.disabled=true;api("admin-test-alert",{}).then(function(r){ts.disabled=false;if(needAdmin(r))return;
+      if(!r.results)return alert(r.error||"Lỗi");
+      if(!r.results.length)return alert("Chưa gửi được. Thiếu Secret trên Worker: "+((r.missing&&r.missing.length)?r.missing.join(", "):"TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID"));
+      alert(r.results.map(function(x){return("Telegram "+x.to)+": "+(x.ok?"đã gửi ✓":"LỖI "+x.status+(x.error?" — "+x.error:""))}).join("\n"))})};
+    kids.push(ts);tabBody.appendChild($("div",{class:"vla-sec"},kids));
+    D.slice().sort(function(x,y){var r=function(d){return d.blocked?3:d.approved?2:1};return r(x)-r(y)||(y.lastSeen||0)-(x.lastSeen||0)}).forEach(function(d){
+      var online=Date.now()-d.lastSeen<20*60000,h=$("h4",{},[d.name||"Thiết bị"]);
       if(d.current)h.appendChild($("span",{class:"vla-badge y",text:"Thiết bị này"}));
-      h.appendChild($("span",{class:"vla-badge "+(d.blocked?"r":online?"g":""),text:d.blocked?"ĐÃ CHẶN":online?"Đang hoạt động":"Ngoại tuyến"}));
+      h.appendChild($("span",{class:"vla-badge "+(d.blocked?"r":d.approved?"g":"y"),text:d.blocked?"ĐÃ CHẶN":d.approved?"Được phép":(wl?"Chờ duyệt":"Chưa duyệt")}));
+      if(!d.reviewed&&!d.current)h.appendChild($("span",{class:"vla-badge r",text:"MỚI"}));
+      if(online&&!d.blocked)h.appendChild($("span",{class:"vla-badge",text:"Hoạt động"}));
       var card=$("div",{class:"vla-dev"+(d.blocked?" bl":"")},[h,
-        $("div",{class:"m",text:"IP: "+d.ip+" · "+geo(d)+(d.org?" · "+d.org:"")}),
+        $("div",{class:"m",text:"Mã: "+d.id.slice(0,8)+" · IP: "+d.ip+" · "+geo(d)+(d.org?" · "+d.org:"")}),
         $("div",{class:"m",text:"Truy cập gần nhất: "+fmt(d.lastSeen)+" ("+ago(d.lastSeen)+")"}),
         $("div",{class:"m",text:"Lần đầu: "+fmt(d.firstSeen)+" · "+d.logins+" lần đăng nhập"}),
-        $("div",{class:"m",text:"IP từng dùng: "+(d.ips||[]).map(function(i){return i.ip}).join(", ")}),
+        $("div",{class:"m",text:"IP từng dùng: "+(d.ips||[]).map(function(i){return i.ip}).join(", ")+(d.countries&&d.countries.length?" · Quốc gia: "+d.countries.join(", "):"")}),
         $("div",{class:"m",text:d.ua||""})]);
-      if(!d.current){var b=$("button",{class:"vla-btn "+(d.blocked?"sec":"red"),text:d.blocked?"Bỏ chặn":"Chặn thiết bị này"});
-        b.onclick=function(){if(!d.blocked&&!confirm("Chặn thiết bị “"+d.name+"”?"))return;b.disabled=true;api("admin-block",{deviceId:d.id,blocked:!d.blocked}).then(function(r){if(needAdmin(r))return;if(!r.ok)alert(r.error||"Lỗi");render()})};
-        card.appendChild($("div",{class:"vla-row"},[b]))}
+      var row=$("div",{class:"vla-row"}),B=function(t,c,fn){var b=$("button",{class:"vla-btn "+c,text:t});b.onclick=function(){b.disabled=true;fn()};row.appendChild(b)};
+      if(d.blocked){B("Bỏ chặn","sec",function(){act("admin-block",{deviceId:d.id,blocked:false})})}
+      else{
+        if(d.approved){if(!d.current)B("Thu hồi quyền","sec",function(){act("admin-approve",{deviceId:d.id,approved:false},"Thu hồi quyền của “"+d.name+"”?")})}
+        else B("✓ Duyệt (cho phép)","",function(){act("admin-approve",{deviceId:d.id,approved:true})});
+        if(!d.current)B("Chặn","red",function(){act("admin-block",{deviceId:d.id,blocked:true},"Chặn thiết bị “"+d.name+"”?")});
+      }
+      if(!d.reviewed&&!d.current)B("Đã xem","sec",function(){act("admin-review",{deviceId:d.id})});
+      if(!d.current)B("Xóa","sec",function(){act("admin-remove",{deviceId:d.id},"Xóa “"+d.name+"” khỏi danh sách? (Thiết bị có thể xin truy cập lại)")});
+      if(row.children.length)card.appendChild(row);
       tabBody.appendChild(card)});
   });
 }
-var LT={login:"Đăng nhập",fail:"Sai mật khẩu","blocked-attempt":"Thiết bị bị chặn cố đăng nhập",logout:"Đăng xuất","logout-all":"Đăng xuất tất cả","logout-others":"Đăng xuất thiết bị khác","pw-change":"Đổi mật khẩu",block:"Chặn thiết bị",unblock:"Bỏ chặn",setup:"Thiết lập mật khẩu","setup-fail":"Sai khóa thiết lập"};
+var LT={"new-device":"Thiết bị MỚI","new-location":"Vị trí lạ","pending-login":"Thiết bị chưa được cấp quyền xin vào",approve:"Duyệt thiết bị",revoke:"Thu hồi quyền","approve-all":"Duyệt tất cả","policy-on":"Bật danh sách cho phép","policy-off":"Tắt danh sách cho phép",remove:"Xóa thiết bị","admin-open":"Mở quyền Admin","admin-fail":"Sai khóa Admin",login:"Đăng nhập",fail:"Sai mật khẩu","blocked-attempt":"Thiết bị bị chặn cố đăng nhập",logout:"Đăng xuất","logout-all":"Đăng xuất tất cả","logout-others":"Đăng xuất thiết bị khác","pw-change":"Đổi mật khẩu",block:"Chặn thiết bị",unblock:"Bỏ chặn",setup:"Thiết lập mật khẩu","setup-fail":"Sai khóa thiết lập"};
 function viewLog(){
   api("admin-log").then(function(j){
     if(needAdmin(j))return;tabBody.innerHTML="";if(!j.ok)return tabBody.appendChild($("div",{class:"vla-err",text:j.error||"Lỗi"}));
     if(!j.log.length)tabBody.appendChild($("div",{class:"vla-lg",text:"Chưa có sự kiện"}));
-    j.log.forEach(function(e){var bad=/fail|blocked/.test(e.type);
+    j.log.forEach(function(e){var bad=/fail|blocked|new-device|new-location|pending/.test(e.type);
       tabBody.appendChild($("div",{class:"vla-lg"},[$("b",{text:(bad?"⚠️ ":"")+(LT[e.type]||e.type)}),"  "+fmt(e.t),$("br"),(e.name||"")+(e.by?" (bởi "+e.by+")":"")+" · IP "+(e.ip||"?")+" · "+[e.city,e.country].filter(Boolean).join(", ")]))});
   });
 }

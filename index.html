@@ -264,6 +264,8 @@ body.light .log{background:rgba(0,0,0,.04);color:#475569;border-color:rgba(0,0,0
 .sel-row select.s{width:auto;min-width:0;flex:1 1 40%;max-width:48%;text-align:center;text-align-last:center;font-weight:700;font-size:.74rem;padding:7px 22px 7px 8px;border:1.5px solid rgba(251,191,36,.45);border-radius:12px;background:rgba(15,23,42,.85);color:#f1f5f9;}
 body.light .sel-row select.s{background:#fff;color:#1e293b;border-color:rgba(180,83,9,.35);}
 .sel-row .auto-badge{margin:0;font-size:9px;}
+.sel-row .sel-wrap{display:flex;align-items:center;gap:4px;flex:1 1 40%;max-width:48%;min-width:0}.sel-row .sel-wrap select.s{flex:1 1 auto;max-width:none;min-width:0}
+.def-star{flex:none;width:34px;height:34px;border-radius:50%;border:1.5px solid var(--gc,#fbbf24);background:rgba(15,23,42,.85);color:var(--gc,#fbbf24);font-size:1.05rem;line-height:1;cursor:pointer;padding:0}.def-star.on{background:var(--gc,#fbbf24);color:#111}
 .live-panel{padding:6px 8px !important;}
 .live-panel .lp-row{gap:2px 10px;font-size:.7rem;}
 .qty-row{margin:2px 0 3px !important;}
@@ -469,8 +471,21 @@ function viewDevices(){
     ts.onclick=function(){ts.disabled=true;api("admin-test-alert",{}).then(function(r){ts.disabled=false;if(needAdmin(r))return;
       if(!r.results)return alert(r.error||"Lỗi");
       if(!r.results.length)return alert("Chưa gửi được. Thiếu Secret trên Worker: "+((r.missing&&r.missing.length)?r.missing.join(", "):"TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID"));
-      alert(r.results.map(function(x){return("Telegram "+x.to)+": "+(x.ok?"đã gửi ✓":"LỖI "+x.status+(x.error?" — "+x.error:""))}).join("\n"))})};
-    kids.push(ts);tabBody.appendChild($("div",{class:"vla-sec"},kids));
+      var msgT=r.results.map(function(x){return("Telegram "+x.to)+": "+(x.ok?"đã gửi ✓":"LỖI "+x.status+(x.error?" — "+x.error:""))}).join("\n");
+      if(r.results.some(function(x){return/chat not found/.test(x.error||"")}))msgT+="\n\n💡 Tài khoản báo \"chat not found\" chưa bấm Start ĐÚNG bot"+(r.bot?" @"+r.bot+" (t.me/"+r.bot+")":"")+" mà Worker đang dùng. Mở bot đó bằng tài khoản ấy, bấm Start, gửi 1 tin, rồi bấm \"🔎 Kiểm tra Telegram\" để xem ID.";
+      alert(msgT)})};
+    var ti=$("button",{class:"vla-btn sec",text:"🔎 Kiểm tra Telegram (bot + ID)"});
+    ti.onclick=function(){ti.disabled=true;api("admin-telegram-info",{}).then(function(r){ti.disabled=false;if(needAdmin(r))return;
+      if(!r.ok)return alert(r.error||"Lỗi");
+      if(r.configured===false)return alert("Chưa có Secret: "+(r.missing||[]).join(", "));
+      if(r.error)return alert("Telegram báo lỗi: "+r.error+"\n(Kiểm tra lại TELEGRAM_BOT_TOKEN)");
+      var L=["Bot Worker đang dùng: @"+r.bot.username+" ("+r.bot.name+")","ID đã cấu hình: "+(r.configuredIds.join(", ")||"(trống)"),""];
+      if(!r.updatesOk)L.push("Không đọc được tin nhắn gần đây: "+(r.updatesError||"lỗi"));
+      else if(!r.chats.length)L.push("Chưa có tài khoản nào nhắn cho bot này trong 24 giờ qua.","→ Mỗi tài khoản mở t.me/"+r.bot.username+", bấm Start, gửi 1 tin, rồi bấm lại nút này.");
+      else{L.push("Tài khoản đã nhắn cho bot (24 giờ qua):");r.chats.forEach(function(x){L.push("• "+x.id+" — "+(x.name||"?")+(x.username?" (@"+x.username+")":"")+(x.configured?"  ✓ đã có trong TELEGRAM_CHAT_ID":"  ✗ CHƯA có trong TELEGRAM_CHAT_ID"))})}
+      if(r.updatesOk&&r.unseen&&r.unseen.length)L.push("","Chưa thấy tin nhắn gần đây của: "+r.unseen.join(", ")+" — nếu tài khoản này báo \"chat not found\" thì nó chưa Start đúng bot @"+r.bot.username+".");
+      alert(L.join("\n"))})};
+    kids.push(ts);kids.push(ti);tabBody.appendChild($("div",{class:"vla-sec"},kids));
     D.slice().sort(function(x,y){var r=function(d){return d.blocked?3:d.approved?2:1};return r(x)-r(y)||(y.lastSeen||0)-(x.lastSeen||0)}).forEach(function(d){
       var online=Date.now()-d.lastSeen<20*60000,h=$("h4",{},[d.name||"Thiết bị"]);
       if(d.current)h.appendChild($("span",{class:"vla-badge y",text:"Thiết bị này"}));
@@ -573,14 +588,17 @@ function initAdmin(){
   <div class="sec tf-zone grow">
     <div class="sec-h">🧠 Huấn luyện TensorFlow AI</div>
     <div class="sel-row">
-      <select class="s" id="gameTypeTf" onchange="onGameChange()">
-        <option value="mega645">Mega 6/45</option>
-        <option value="power655">Power 6/55</option>
-        <option value="lotto535">Lotto 5/35</option>
-        <option value="max3d">Max 3D</option>
-        <option value="max3dplus">Max 3D+</option>
-        <option value="max3dpro" selected>Max 3D Pro</option>
-      </select>
+      <div class="sel-wrap">
+        <select class="s" id="gameTypeTf" onchange="onGameChange()">
+          <option value="mega645">Mega 6/45</option>
+          <option value="power655">Power 6/55</option>
+          <option value="lotto535">Lotto 5/35</option>
+          <option value="max3d">Max 3D</option>
+          <option value="max3dplus">Max 3D+</option>
+          <option value="max3dpro" selected>Max 3D Pro</option>
+        </select>
+        <button type="button" class="def-star" id="btnDefGame" aria-label="Đặt game mặc định">☆</button>
+      </div>
       <select class="s" id="algoSelect" onchange="onAlgoChange()">
         <option value="tf-lstm">LSTM</option>
         <option value="tf-dense">Dense</option>
@@ -591,6 +609,19 @@ function initAdmin(){
       </select>
       <span class="auto-badge" id="autoBadge">✨ Tự động</span>
     </div>
+<script id="vl-default-game">
+(function(){
+  var KEY="vl_default_game",sel=document.getElementById("gameTypeTf"),btn=document.getElementById("btnDefGame");
+  if(!sel||!btn)return;
+  var N={mega645:"Mega 6/45",power655:"Power 6/55",lotto535:"Lotto 5/35",max3d:"Max 3D",max3dplus:"Max 3D+",max3dpro:"Max 3D Pro"};
+  function get(){try{return localStorage.getItem(KEY)}catch(e){return null}}
+  function paint(){var is=get()&&get()===sel.value;btn.textContent=is?"★":"☆";btn.classList.toggle("on",!!is);btn.title=is?"Đang là game mặc định khi mở app — bấm để bỏ":"Đặt game này làm mặc định khi mở app";btn.setAttribute("aria-pressed",is?"true":"false")}
+  var d0=get();if(d0&&[].some.call(sel.options,function(o){return o.value===d0}))sel.value=d0;else d0=null;
+  btn.addEventListener("click",function(){try{if(get()===sel.value)localStorage.removeItem(KEY);else localStorage.setItem(KEY,sel.value)}catch(e){}paint();try{logTrain("<b>[Mặc định]</b> "+(get()?"Mỗi lần mở app sẽ vào "+N[sel.value]:"Đã bỏ game mặc định"))}catch(e){}});
+  sel.addEventListener("change",paint);paint();
+  window.addEventListener("load",function(){if(d0&&sel.value===d0){try{currentGame=d0;setResultLabel(d0,"ai");updateNextDraw()}catch(e){}}});
+})();
+</script>
     <div class="qty-row">
       <label>SỐ LƯỢNG BỘ SỐ DỰ ĐOÁN</label>
       <div class="qty-ctrl">

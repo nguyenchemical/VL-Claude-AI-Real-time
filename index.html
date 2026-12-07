@@ -221,14 +221,18 @@ body.light select.s{background:#f1f5f9;color:#1e293b;border-color:#cbd5e1;}
 @media(min-width:768px){.ball{width:42px;height:42px;font-size:.92rem;}}
 @keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
 /* Vietlott official-like colors from screenshot */
-.b-mega{background:radial-gradient(circle at 32% 28%,#ff6b6b,#e11d48,#9f1239);}
-.b-power{background:radial-gradient(circle at 32% 28%,#fde68a,#d97706,#92400e);}
-.b-power-sp{background:radial-gradient(circle at 32% 28%,#ff6b6b,#e11d48,#9f1239);border:2px solid #fbbf24;}
-.b-lotto{background:radial-gradient(circle at 32% 28%,#4ade80,#16a34a,#14532d);}
-.b-lotto-sp{background:radial-gradient(circle at 32% 28%,#fb923c,#ea580c,#9a3412);}
-.b-max3d{background:radial-gradient(circle at 32% 28%,#e879f9,#c026d3,#701a75);}
+.b-mega{background:radial-gradient(circle at 32% 28%,#ff8a80,#d62a24,#8e1511);}
+.b-power{background:radial-gradient(circle at 32% 28%,#f8e08e,#d9ac3f,#8d6a14);}
+.b-power-sp{background:radial-gradient(circle at 32% 28%,#ff8a80,#d62a24,#8e1511);border:2px solid #e9c46a;}
+.b-lotto{background:radial-gradient(circle at 32% 28%,#7ddc7d,#2e8b2e,#14531a);}
+.b-lotto-sp{background:radial-gradient(circle at 32% 28%,#ffb86b,#ec7a1e,#9a4a0a);}
+.b-bingo18{background:radial-gradient(circle at 32% 28%,#ffc27a,#ee8222,#b4510b);}
+.b-max3d{background:radial-gradient(circle at 32% 28%,#f0a0d6,#cf3fa4,#8f2272);}
+.b-max3dplus{background:radial-gradient(circle at 32% 28%,#f39bd8,#d4399f,#92206c);}
+.b-max3dpro{background:radial-gradient(circle at 32% 28%,#9b4fc4,#4a0f6e,#220338);}
 .b-keno{background:radial-gradient(circle at 32% 28%,#60a5fa,#2563eb,#1e3a8a);}
 .b-bingo{background:radial-gradient(circle at 32% 28%,#a78bfa,#7c3aed,#4c1d95);}
+.b18sum{align-self:center;margin-left:6px;font-size:.7rem;font-weight:700;color:#fbbf24;white-space:nowrap;}
 .div3d{display:inline-block;width:2px;height:22px;background:#64748b;margin:0 3px;align-self:center;border-radius:1px;}
 
 .scan{font-weight:700;color:#ff9900;font-size:.78rem;animation:blink .5s infinite alternate;padding:6px;}
@@ -593,6 +597,7 @@ function initAdmin(){
           <option value="mega645">Mega 6/45</option>
           <option value="power655">Power 6/55</option>
           <option value="lotto535">Lotto 5/35</option>
+        <option value="bingo18">Bingo18</option>
           <option value="max3d">Max 3D</option>
           <option value="max3dplus">Max 3D+</option>
           <option value="max3dpro" selected>Max 3D Pro</option>
@@ -611,13 +616,16 @@ function initAdmin(){
     </div>
 <script id="vl-default-game">
 (function(){
-  var KEY="vl_default_game",sel=document.getElementById("gameTypeTf"),btn=document.getElementById("btnDefGame");
+  /* Game mặc định chỉ lưu trên CHÍNH thiết bị này (khóa theo mã thiết bị) — không gửi lên Worker, không ảnh hưởng thiết bị/người dùng khác. */
+  var sel=document.getElementById("gameTypeTf"),btn=document.getElementById("btnDefGame");
   if(!sel||!btn)return;
-  var N={mega645:"Mega 6/45",power655:"Power 6/55",lotto535:"Lotto 5/35",max3d:"Max 3D",max3dplus:"Max 3D+",max3dpro:"Max 3D Pro"};
-  function get(){try{return localStorage.getItem(KEY)}catch(e){return null}}
-  function paint(){var is=get()&&get()===sel.value;btn.textContent=is?"★":"☆";btn.classList.toggle("on",!!is);btn.title=is?"Đang là game mặc định khi mở app — bấm để bỏ":"Đặt game này làm mặc định khi mở app";btn.setAttribute("aria-pressed",is?"true":"false")}
+  var N={mega645:"Mega 6/45",power655:"Power 6/55",lotto535:"Lotto 5/35",bingo18:"Bingo18",max3d:"Max 3D",max3dplus:"Max 3D+",max3dpro:"Max 3D Pro"};
+  function key(){var id="local";try{id=localStorage.getItem("vl_dev_id")||"local"}catch(e){}return "vl_default_game:"+id}
+  function get(){try{return localStorage.getItem(key())}catch(e){return null}}
+  try{var old=localStorage.getItem("vl_default_game");if(old!==null){if(!get())localStorage.setItem(key(),old);localStorage.removeItem("vl_default_game")}}catch(e){}
+  function paint(){var is=!!get()&&get()===sel.value;btn.textContent=is?"★":"☆";btn.classList.toggle("on",is);btn.title=is?"Game mặc định của thiết bị này — bấm để bỏ":"Đặt game này làm mặc định khi mở app (chỉ trên thiết bị này)";btn.setAttribute("aria-pressed",is?"true":"false")}
   var d0=get();if(d0&&[].some.call(sel.options,function(o){return o.value===d0}))sel.value=d0;else d0=null;
-  btn.addEventListener("click",function(){try{if(get()===sel.value)localStorage.removeItem(KEY);else localStorage.setItem(KEY,sel.value)}catch(e){}paint();try{logTrain("<b>[Mặc định]</b> "+(get()?"Mỗi lần mở app sẽ vào "+N[sel.value]:"Đã bỏ game mặc định"))}catch(e){}});
+  btn.addEventListener("click",function(){try{if(get()===sel.value)localStorage.removeItem(key());else localStorage.setItem(key(),sel.value)}catch(e){}paint();try{logTrain("<b>[Mặc định]</b> "+(get()?"Thiết bị này sẽ mở app vào "+N[sel.value]:"Đã bỏ game mặc định của thiết bị này"))}catch(e){}});
   sel.addEventListener("change",paint);paint();
   window.addEventListener("load",function(){if(d0&&sel.value===d0){try{currentGame=d0;setResultLabel(d0,"ai");updateNextDraw()}catch(e){}}});
 })();
@@ -663,7 +671,7 @@ const WORKER_BASE="https://claude.phhnguy3n.workers.dev/";
 // Data Live lưu trên Cloudflare KV — đọc qua Worker ?action=get-draws
 const APP_SHARED_SECRET="";
 const VIETLOTT_PATH={mega645:"645",power655:"655",lotto535:"535",max3d:"max-3d",max3dpro:"max-3dpro",max3dplus:"max-3d"};
-const GAME_NAMES={mega645:"Mega 6/45",power655:"Power 6/55",lotto535:"Lotto 5/35",max3d:"Max 3D",max3dplus:"Max 3D+",max3dpro:"Max 3D Pro",keno:"Keno",bingo:"Bingo 18"};
+const GAME_NAMES={mega645:"Mega 6/45",power655:"Power 6/55",lotto535:"Lotto 5/35",max3d:"Max 3D",max3dplus:"Max 3D+",max3dpro:"Max 3D Pro",keno:"Keno",bingo:"Bingo 18",bingo18:"Bingo18"};
 /** Nguồn công khai lịch sử Vietlott (cập nhật hàng ngày) — vietvudanh/vietlott-data MIT */
 const PUBLIC_JSONL={
   mega645:"https://raw.githubusercontent.com/vietvudanh/vietlott-data/main/data/power645.jsonl",
@@ -673,7 +681,8 @@ const PUBLIC_JSONL={
   max3dplus:"https://raw.githubusercontent.com/vietvudanh/vietlott-data/main/data/3d.jsonl",
   max3dpro:"https://raw.githubusercontent.com/vietvudanh/vietlott-data/main/data/3d_pro.jsonl",
   keno:"https://raw.githubusercontent.com/vietvudanh/vietlott-data/main/data/keno.jsonl",
-  bingo:"https://raw.githubusercontent.com/vietvudanh/vietlott-data/main/data/bingo18.jsonl"
+  bingo:"https://raw.githubusercontent.com/vietvudanh/vietlott-data/main/data/bingo18.jsonl",
+  bingo18:"https://raw.githubusercontent.com/vietvudanh/vietlott-data/main/data/bingo18.jsonl"
 };
 
 let rawDraws=[];
@@ -745,14 +754,19 @@ function setResultLabel(gameType, mode){
 
 function renderBalls(numbers, gameType){
   if(!numbers||!numbers.length) return "";
+  if(gameType==="bingo18"){
+    var nn=numbers.slice(0,3),sm=nn.reduce(function(a,b){return a+(+b||0)},0),tg=sm<=9?"Nhỏ":sm<=11?"Hòa":"Lớn";
+    return nn.map(function(n){return '<span class="ball b-bingo18">'+n+'</span>'}).join("")+'<span class="b18sum">Σ'+sm+' · '+tg+'</span>';
+  }
   var isDigit=String(gameType).indexOf("max3d")===0;
+  var dc=gameType==="max3dpro"?"b-max3dpro":gameType==="max3dplus"?"b-max3dplus":"b-max3d";
   if(isDigit){
     if(numbers.length>=2){
-      return numbers[0].toString().split("").map(function(d){return '<span class="ball b-max3d">'+d+'</span>'}).join("")
+      return numbers[0].toString().split("").map(function(d){return '<span class="ball '+dc+'">'+d+'</span>'}).join("")
         +'<span class="div3d"></span>'
-        +numbers[1].toString().split("").map(function(d){return '<span class="ball b-max3d">'+d+'</span>'}).join("");
+        +numbers[1].toString().split("").map(function(d){return '<span class="ball '+dc+'">'+d+'</span>'}).join("");
     }
-    return numbers[0].toString().split("").map(function(d){return '<span class="ball b-max3d">'+d+'</span>'}).join("");
+    return numbers[0].toString().split("").map(function(d){return '<span class="ball '+dc+'">'+d+'</span>'}).join("");
   }
   if(gameType==="power655"&&numbers.length>=7){
     var main=numbers.slice(0,6).map(function(n){return '<span class="ball b-power">'+(n<10?"0"+n:n)+'</span>'}).join("");
@@ -788,6 +802,7 @@ function showScan(cb){
 function gameSpec(gameType){
   if(gameType==="power655") return {maxN:55,count:6,special:true,specialMax:55,isDigit:false};
   if(gameType==="lotto535") return {maxN:35,count:5,special:true,specialMax:12,isDigit:false};
+  if(gameType==="bingo18") return {maxN:6,count:3,special:false,isDigit:false,isDice:true}; // 3 mặt xúc xắc 1–6
   if(gameType==="keno") return {maxN:80,count:10,special:false,isDigit:false};
   if(gameType==="bingo") return {maxN:90,count:18,special:false,isDigit:false};
   if(String(gameType).indexOf("max3d")===0) return {maxN:10,count:3,special:false,isDigit:true,pairs:gameType!=="max3d"};
@@ -834,7 +849,7 @@ function getActiveProbs(gameType){
 }
 
 function snakeSplit(list,n){var out=[];for(var i=0;i<n;i++)out.push([]);list.forEach(function(x,i){var r=Math.floor(i/n),c=i%n;out[r%2?n-1-c:c].push(x)});return out}
-function maxQty(){var sp=gameSpec(document.getElementById("gameTypeTf")?document.getElementById("gameTypeTf").value:currentGame);return sp.isDigit?10:Math.min(10,Math.floor(sp.maxN/sp.count))}
+function maxQty(){var sp=gameSpec(document.getElementById("gameTypeTf")?document.getElementById("gameTypeTf").value:currentGame);return (sp.isDigit||sp.isDice)?10:Math.min(10,Math.floor(sp.maxN/sp.count))}
 /** Chia pool đã xếp hạng thành q bộ (mỗi bộ c phần tử, KHÔNG trùng nhau). rot xoay thứ tự rắn theo từng lớp → cùng pool nhưng bộ khác. */
 function partitionSets(pool,q,rot){
   var out=[],i;for(i=0;i<q;i++)out.push([]);
@@ -843,6 +858,7 @@ function partitionSets(pool,q,rot){
 }
 function setGeom(gameType,qty){
   var spec=gameSpec(gameType),c,q,N;
+  if(spec.isDice){q=Math.max(1,Math.min(qty,10));return {spec:spec,c:1,q:q,N:56,need:q,W:56-q+1,R:1};} // 56 tổ hợp 3 mặt xúc xắc
   if(spec.isDigit){c=spec.pairs?2:1;q=Math.max(1,qty);N=1000;}
   else{c=spec.count;q=Math.max(1,Math.min(qty,Math.floor(spec.maxN/c)));N=spec.maxN;}
   return {spec:spec,c:c,q:q,N:N,need:q*c,W:N-q*c+1,R:q};
@@ -854,9 +870,26 @@ function variantTotal(gameType,qty){var g=setGeom(gameType,qty);return g.W*g.R;}
  * variant v → cửa sổ hạng w=floor(v/R) (R=số bộ) và phép xoay r=v%R. v=0 là cấu hình tốt nhất (top xác suất, chia rắn).
  * Mọi bộ trong một lần sinh không trùng số; mỗi variant cho tổ hợp khác nhau.
  */
+/** Bingo18: xếp hạng 56 tổ hợp 3 mặt (1..6) theo xác suất đa thức của phân phối 6 mặt — XÁC ĐỊNH, không random */
+function diceRank(probs){
+  var sum=0,i;for(i=0;i<6;i++)sum+=Math.max(0,probs[i]||0);
+  var q=[];for(i=0;i<6;i++)q.push(sum>0?Math.max(0,probs[i]||0)/sum:1/6);
+  var fact=[1,1,2,6],out=[];
+  for(var a=1;a<=6;a++)for(var b=a;b<=6;b++)for(var c=b;c<=6;c++){
+    var cnt={};[a,b,c].forEach(function(x){cnt[x]=(cnt[x]||0)+1});
+    var perm=6;Object.keys(cnt).forEach(function(k){perm/=fact[cnt[k]]});
+    out.push({s:[a,b,c],p:perm*q[a-1]*q[b-1]*q[c-1]});
+  }
+  out.sort(function(x,y){return y.p-x.p||(x.s[0]-y.s[0])||(x.s[1]-y.s[1])||(x.s[2]-y.s[2])});
+  return out;
+}
 function buildSetsDet(gameType, probs, qty, variant, D){
   D=D||rawDraws||[];variant=variant||0;
   var g=setGeom(gameType,qty),spec=g.spec,order;
+  if(spec.isDice){ // Bingo18: mỗi bộ = 1 tổ hợp 3 mặt khác nhau; mỗi lần huấn luyện dịch cửa sổ hạng
+    var rawd=Array.from((probs&&probs.length===6)?probs:buildFreqProbs(gameType,D)),ordd=diceRank(rawd),vd=((variant%g.W)+g.W)%g.W;
+    return ordd.slice(vd,vd+g.q).map(function(x){return x.s.slice()});
+  }
   if(spec.isDigit){order=rankAllTriplets(gameType,probs,D).map(function(r){return r.s});}
   else{
     var raw=Array.from((probs&&probs.length===spec.maxN)?probs:buildFreqProbs(gameType,D));
@@ -1118,6 +1151,13 @@ var _allTrip=null;
 function allTrip(){if(!_allTrip){_allTrip=[];for(var n=0;n<1000;n++)_allTrip.push(("00"+n).slice(-3))}return _allTrip}
 /** số trùng khớp của 1 bộ với 1 kỳ + kỳ vọng & phương sai nếu bộ là NGẪU NHIÊN */
 function matchStat(gameType,set,draw,spec,c){
+  if(spec.isDice){ // số mặt trùng (theo tập) giữa bộ dự đoán và kỳ thật; kỳ vọng/phương sai nếu kỳ quay là ngẫu nhiên (liệt kê đủ 216 kết quả)
+    var dd=(draw.numbers||[]).slice(0,3);if(dd.length<3)return null;
+    var inter=function(S,X){var cs=[0,0,0,0,0,0,0],h=0;X.forEach(function(x){cs[x]++});S.forEach(function(v){if(cs[v]>0){cs[v]--;h++}});return h};
+    var hit=inter(set,dd),sm=0,sq2=0,x1,x2,x3;
+    for(x1=1;x1<=6;x1++)for(x2=1;x2<=6;x2++)for(x3=1;x3<=6;x3++){var vv=inter(set,[x1,x2,x3]);sm+=vv;sq2+=vv*vv}
+    var m0=sm/216;return {h:hit,mu:m0,va:sq2/216-m0*m0};
+  }
   if(spec.isDigit){
     var dt=(draw.numbers||[]).map(tripNorm);if(!dt.length)return null;
     var best=function(s){var m=0;for(var k=0;k<dt.length;k++){var x=tripMatch(s,dt[k]);if(x>m)m=x}return m};
@@ -1163,6 +1203,7 @@ function computeDynamicMeter(probs, generatedSets, gameType, dataLen, variant, h
   return Math.round(lastSetScores.reduce(function(a,b){return a+b},0)/lastSetScores.length);
 }
 function jackpotOddsText(gameType){
+  if(gameType==="bingo18")return "Bingo18 · vé 10.000đ: Tổng 3–18 thưởng 44.000–1.200.000đ · Nhỏ/Lớn 15.000đ · Hòa 20.000đ · 3 số giống 1.200.000đ";
   var o={mega645:"1/8.145.060",power655:"1/28.989.675",lotto535:"1/3.895.584",max3d:"1/1.000 (mỗi bộ ba)",max3dplus:"1/1.000.000",max3dpro:"1/1.000.000"}[gameType];
   return o?"Cơ hội trúng Jackpot mỗi bộ: "+o+" · như nhau cho mọi bộ số":"";}
 function applyMeterScore(score){
@@ -1245,13 +1286,28 @@ function parsePublicLine(line, gameType){
   }catch(e){ return null; }
 }
 
+/** Tải ~N byte cuối của file JSONL lớn bằng HTTP Range (GitHub raw không nhận Range dạng "-N", nên dùng kích thước từ HEAD). */
+async function fetchTailText(url,bytes){
+  var h=await fetchWithTimeout(url,{method:"HEAD",cache:"no-cache"},15000);
+  if(!h.ok) throw new Error("HTTP "+h.status+" public source");
+  var size=parseInt(h.headers.get("content-length")||"0",10);
+  if(!size) throw new Error("Không đọc được kích thước file Bingo18");
+  if(size<=bytes){var r0=await fetchWithTimeout(url,{cache:"no-cache"},20000);if(!r0.ok)throw new Error("HTTP "+r0.status+" public source");return await r0.text()}
+  var r=await fetchWithTimeout(url,{cache:"no-cache",headers:{Range:"bytes="+(size-bytes)+"-"}},20000);
+  if(r.status!==206) throw new Error("Nguồn không hỗ trợ Range (HTTP "+r.status+") — bỏ qua để tránh tải 14MB");
+  return await r.text();
+}
 async function fetchPublicJsonl(gameType, maxLines){
   var url=PUBLIC_JSONL[gameType];
   if(!url) return [];
   maxLines=maxLines||400;
-  var res=await fetchWithTimeout(url+"?t="+Date.now(),{cache:"no-cache"},20000);
-  if(!res.ok) throw new Error("HTTP "+res.status+" public source");
-  var text=await res.text();
+  var text;
+  if(gameType==="bingo18"){ text=await fetchTailText(url,Math.max(60000,maxLines*175)); }
+  else{
+    var res=await fetchWithTimeout(url+"?t="+Date.now(),{cache:"no-cache"},20000);
+    if(!res.ok) throw new Error("HTTP "+res.status+" public source");
+    text=await res.text();
+  }
   var lines=text.trim().split(/\n/);
   // lấy cuối file (kỳ mới nhất thường ở cuối)
   var slice=lines.slice(-maxLines);
@@ -1302,6 +1358,7 @@ async function refreshPublicData(manual){
     logTrain("<b>[Public]</b> +"+pub.length+" dòng · tổng merge "+rawDraws.length+" kỳ · mới nhất "+(rawDraws[0]&&rawDraws[0].id));
     // Đẩy 3 kỳ mới nhất lên KV (nếu Worker nhận)
     try{
+      if(gameType==="bingo18") throw new Error("skip"); // Bingo18 chỉ dùng nguồn công khai, không ghi KV
       var headers={"Content-Type":"application/json"};
       if(APP_SHARED_SECRET) headers["X-App-Secret"]=APP_SHARED_SECRET;
       var top=rawDraws.slice(0,3);
@@ -1346,11 +1403,11 @@ function parseResultHtml(html,gameType){
 
 /** CHỈ dữ liệu thật từ Cloudflare KV + Vietlott — không generateSynthetic */
 async function loadLiveData(gameType){
-  var collected=[];
+  var collected=[],_b18=(gameType==="bingo18");
   lastLiveError="";
   lastDataSource="—";
-  // 1) Cloudflare KV qua Worker
-  try{
+  // 1) Cloudflare KV qua Worker (Bingo18: bỏ qua, chỉ dùng nguồn công khai)
+  if(!_b18) try{
     var res=await fetchWithTimeout(
       WORKER_BASE+"?action=get-draws&game="+encodeURIComponent(gameType)+"&t="+Date.now(),
       {cache:"no-cache"},
@@ -1375,7 +1432,7 @@ async function loadLiveData(gameType){
   try{
     var cache=publicCache[gameType];
     var fresh=cache && (Date.now()-cache.fetchedAt<6*3600*1000);
-    var pub=fresh?cache.draws:await fetchPublicJsonl(gameType, gameType.indexOf("max3d")===0||gameType.indexOf("mega")===0||gameType.indexOf("power")===0||gameType.indexOf("lotto")===0?400:60);
+    var pub=fresh?cache.draws:await fetchPublicJsonl(gameType, gameType==="bingo18"?500:gameType.indexOf("max3d")===0||gameType.indexOf("mega")===0||gameType.indexOf("power")===0||gameType.indexOf("lotto")===0?400:60);
     if(pub&&pub.length){
       if(!fresh) publicCache[gameType]={draws:pub,fetchedAt:Date.now(),latestId:pub[0]&&pub[0].id};
       collected=mergeDraws(collected, pub);
@@ -1392,7 +1449,7 @@ async function loadLiveData(gameType){
   var proxies=[
     function(u){return WORKER_BASE+"?url="+encodeURIComponent(u)}
   ];
-  for(var pi=0;pi<proxies.length;pi++){
+  for(var pi=0;pi<(_b18?0:proxies.length);pi++){
     try{
       var res=await fetchWithTimeout(proxies[pi](target),{cache:"no-cache"},9000);
       if(!res.ok) continue;
@@ -1490,7 +1547,17 @@ function lottoNextInfo(latest){
   var now=vnWall(Date.now()).getTime(),sx=sl+1;while(lottoSlotTs(sx)<=now&&sx<sl+200)sx++;
   var g=fmtVN(lottoSlotTs(sx)),idLen=String(latest.id).replace(/\D/g,"").length;
   return {id:"#"+String(LOTTO_ANCHOR_ID+sx).padStart(idLen,"0"),label:g.wd+", "+g.date+" · "+g.time,missed:sx-sl-1,ts:lottoSlotTs(sx)-7*3600e3};}
+/** Bingo18: 159 kỳ/ngày, 6 phút/kỳ, kỳ đầu 06:05 – kỳ cuối 21:53, mã kỳ liên tục. Mốc: kỳ #0199714 = 06:05 ngày 07/12/2026 (đã đối chiếu 60 ngày dữ liệu) */
+var B18_ID=199714,B18_DAY=Date.UTC(2026,11,7),B18_N=159,B18_FIRST=6*60+5,B18_STEP=6;
+function b18Ts(s){var day=Math.floor(s/B18_N),k=s-day*B18_N;return B18_DAY+day*864e5+(B18_FIRST+k*B18_STEP)*6e4;}
+function bingoNextInfo(latest){
+  var now=vnWall(Date.now()).getTime(),sx=Math.floor((now-B18_DAY)/864e5)*B18_N-1;
+  while(b18Ts(sx)<=now&&sx<1e7)sx++;
+  var f=fmtVN(b18Ts(sx)),idLen=(latest&&latest.id)?String(latest.id).replace(/\D/g,"").length:7,missed=0;
+  if(latest&&latest.id){var n=parseInt(String(latest.id).replace(/\D/g,""),10);if(n)missed=Math.max(0,B18_ID+sx-n-1);}
+  return {id:"#"+String(B18_ID+sx).padStart(idLen,"0"),label:f.wd+", "+f.date+" · "+f.time,missed:missed,ts:b18Ts(sx)-7*3600e3};}
 function nextDrawInfo(gameType,latest){
+  if(gameType==="bingo18")return bingoNextInfo(latest);
   if(gameType==="lotto535"&&latest&&latest.id){var li=lottoNextInfo(latest);if(li)return li;}
   var now=vnWall(Date.now()),nx=scheduleList(gameType,now,null,1)[0];if(!nx)return null;
   var idLen=latest?String(latest.id).replace(/\D/g,"").length:5,n=latest?parseInt(String(latest.id).replace(/\D/g,""),10):0,missed=0;
@@ -1514,11 +1581,12 @@ function jpPlain(gt){
   if(gt==="power655"&&g.jackpot2!=null)t="Power 6/55: Jackpot 1 "+fmtVnd(g.jackpot)+" · Jackpot 2 "+fmtVnd(g.jackpot2);
   return t+(g.basis==="last-draw"?" (kỳ vừa quay "+(g.drawId||"")+")":(g.drawId?" · kỳ "+g.drawId:""));
 }
-var GAME_COLORS={mega645:"#ef3b3b",power655:"#c9a13b",lotto535:"#2e9e4f",max3d:"#d63ca6",max3dplus:"#d63ca6",max3dpro:"#a5288c"};
+var GAME_COLORS={mega645:"#d62a24",power655:"#d9ac3f",lotto535:"#2e8b2e",bingo18:"#ee8222",max3d:"#cf3fa4",max3dplus:"#d4399f",max3dpro:"#4a0f6e"};
 function renderJackpot(logIt){
   var el=document.getElementById("lpJackpot");if(!el)return;
   var gt=document.getElementById("gameTypeTf").value;
   document.documentElement.style.setProperty("--gc",GAME_COLORS[gt]||"#fbbf24");
+  if(gt==="bingo18"){el.style.display="";el.innerHTML="<b>🎲 Bingo18</b> · 159 kỳ/ngày · 06:05–21:53 · 6 phút/kỳ · vé từ 10.000đ · Nhỏ 3–9 · Hòa 10–11 · Lớn 12–18";var jvb=document.getElementById("jackpotVal");if(jvb)jvb.textContent="—";return}
   if(!JP_GAMES[gt]){el.style.display="none";var jv2=document.getElementById("jackpotVal");if(jv2)jv2.textContent="—";return}
   el.style.display="";
   var e=jpEntry(gt),info=null;try{info=nextDrawInfo(gt,rawDraws&&rawDraws[0])}catch(x){}
@@ -1725,7 +1793,7 @@ async function trainAndPredict(){
   while(RS.sigs.indexOf(canonSig(allSets))>=0&&guard0<tot0){guard0++;v0++;allSets=buildSetsDet(gameType, predictionData, qty0, v0, rawDraws);}
   if(guard0>=tot0){RS.sigs=[];cycled=true;}
   RS.sigs.push(canonSig(allSets));RS.variant=v0+1;
-  logTrain("<b>[Bộ số]</b> "+allSets.length+" bộ KHÁC NHAU mỗi lần huấn luyện · lần #"+RS.seq+" · cấu hình "+(v0%tot0+1)+"/"+tot0+" · không trùng số giữa các bộ · không ngẫu nhiên"+(cycled?" · đã duyệt hết tổ hợp ưu tiên, quay vòng":""));
+  logTrain("<b>[Bộ số]</b> "+allSets.length+" bộ KHÁC NHAU mỗi lần huấn luyện · lần #"+RS.seq+" · cấu hình "+(v0%tot0+1)+"/"+tot0+(gameType==="bingo18"?" · mỗi bộ là một tổ hợp 3 mặt khác nhau (chỉ có 6 mặt nên các bộ có thể chung mặt) · không ngẫu nhiên":" · không trùng số giữa các bộ · không ngẫu nhiên")+(cycled?" · đã duyệt hết tổ hợp ưu tiên, quay vòng":""));
   if(JP_GAMES[gameType]){var _jl=jpPlain(gameType);logTrain("<b>[Jackpot]</b> "+(_jl?_jl+" · vietlott.vn":"<span style='color:#fbbf24'>chưa có số liệu Jackpot thật</span>"));}
   var meterScore=computeDynamicMeter(predictionData,allSets,gameType,rawDraws.length,v0,trainDraws.length);
   allSets.forEach(function(selected,c){
@@ -1822,7 +1890,7 @@ window.onload=function(){
   if(qel) qel.textContent=String(predictQty);
   loadJackpot();
   initLive().then(async function(){
-    if(!rawDraws||rawDraws.length<15){
+    if((!rawDraws||rawDraws.length<15)&&document.getElementById("gameTypeTf").value!=="bingo18"){
       logTrain("<b>[Auto]</b> KV chỉ có "+((rawDraws&&rawDraws.length)||0)+" kỳ (<15) → Worker tự nạp dữ liệu công khai vào KV…");
       try{
         var gt0=document.getElementById("gameTypeTf").value;
